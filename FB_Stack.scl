@@ -1,0 +1,113 @@
+﻿TYPE "UDT_Stack"
+VERSION : 0.1
+   STRUCT
+      ID : Int;
+      "Name" : String[20];
+      Value : Real;
+      Active : Bool;
+      DateAndTime {InstructionName := 'DTL'; LibVersion := '1.0'} : DTL;
+   END_STRUCT;
+
+END_TYPE
+
+FUNCTION_BLOCK "FB_Stack"
+TITLE = Stack
+{ S7_Optimized_Access := 'TRUE' }
+AUTHOR : 'Alejandro Martin De Eugenio Franco'
+VERSION : 1.3
+   VAR_INPUT 
+      Push : Bool;   // Add a new item to the stack.
+      Remove : Bool;   // Remove an item from the stack.
+      RemoveIndex : Int;   // Position of the item to remove.
+      NewItem : "UDT_Stack";   // Item to be added to the stack.
+      MaxStack : Int;   // Maximun Stack Capacity
+   END_VAR
+
+   VAR_OUTPUT 
+      Full : Bool;   // TRUE when the stack has reached maximum capacity.
+      Empty : Bool;   // TRUE when the stack contains no items.
+   END_VAR
+
+   VAR_IN_OUT 
+      Items : Array[1..10] of "UDT_Stack";   // Stack storage array.
+      Count : Int := 0;   // Current stack occupancy.
+   END_VAR
+
+   VAR 
+      EmptyItem { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'; S7_SetPoint := 'False'} : "UDT_Stack";   // Default value used to clear a stack position.
+      PushPrev { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;   // Previous cycle state of Push for edge detection.
+      RemovePrev { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False'} : Bool;   // Previous cycle state of Remove for edge detection.
+   END_VAR
+
+   VAR_TEMP 
+      i : Int;   // for index
+      PushEdge : Bool;   // Auxiliar Edge
+      RemoveEdge : Bool;   // Auxiliar Edge
+   END_VAR
+
+
+BEGIN
+	REGION READ ME - Stack Adaptation
+	    
+	    // =====================================================
+	    // STACK ADAPTATION
+	    // The array of the InOut variable #Items must be declared as [1..X], where X = Maximum stack capacity.
+	    // The "MaxStack" input must be configured to specify the maximum position of the stack array.
+	    // The "UDT_Stack" must be customized according to the intended application.
+	    // =====================================================
+	END_REGION
+	
+	REGION Rising edge detections of push and remove signals
+	    
+	    // Rising edge detection
+	    #PushEdge := #Push AND NOT #PushPrev;
+	    #RemoveEdge := #Remove AND NOT #RemovePrev;
+	    
+	    #PushPrev := #Push;
+	    #RemovePrev := #Remove;
+	END_REGION
+	
+	REGION Push new item onto the stack
+	    // ==================== PUSH ITEM ======================
+	    IF #PushEdge THEN
+	        IF #Count >= #MaxStack THEN
+	            // Stack full:
+	            // Discard position 1 and shift all items down
+	            FOR #i := 1 TO #MaxStack - 1 DO
+	                #Items[#i] := #Items[#i + 1];
+	            END_FOR;
+	            #Items[#MaxStack] := #NewItem;
+	        ELSE
+	            // Add new item at the next free position
+	            #Items[#Count + 1] := #NewItem;
+	            #Count := #Count + 1;
+	        END_IF;
+	    END_IF;
+	END_REGION
+	
+	REGION Remove item from a selected position in the stack
+	    // =================== REMOVE ITEM =====================
+	    IF #RemoveEdge THEN
+	        IF #RemoveIndex >= 1 AND #RemoveIndex <= #Count THEN
+	            // Shift down all items above the removed position
+	            FOR #i := #RemoveIndex TO #Count - 1 DO
+	                #Items[#i] := #Items[#i + 1];
+	            END_FOR;
+	            // Clear the duplicated last position
+	            #Items[#Count] := #EmptyItem;
+	            // Decrease stack count
+	            #Count := #Count - 1;
+	        END_IF;
+	    END_IF;
+	END_REGION
+	
+	REGION “Full” and “Empty” signals generated from the data stored in the stack
+	    
+	    // ================= STATUS FLAGS ======================
+	    
+	    #Full := (#Count >= #MaxStack);
+	    #Empty := #Count = 0;
+	END_REGION
+	
+END_FUNCTION_BLOCK
+

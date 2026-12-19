@@ -1,0 +1,14 @@
+﻿DATA_BLOCK "DB_Stack"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR 
+      Items { S7_SetPoint := 'False'} : Array[1..10] of "UDT_Stack";   // Stack
+      NewItem : "UDT_Stack";   // New Item comming to push on stack
+   END_VAR
+
+
+BEGIN
+
+END_DATA_BLOCK
+
